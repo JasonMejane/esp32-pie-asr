@@ -67,6 +67,9 @@ void set_gain(float db);
 void set_pause_commit(int ms);
 /* fn after each chunk and at a stream's end, on the stream's task (keep it short: a task notification); nullptr: none */
 void set_chunk_listener(void (*fn)());
+/* streams ended (a stop or feed_end), counted once the service is back in IDLE: a caller that asked for a stop knows
+ * its stream is over, all its words in the transcript, when this has grown */
+uint32_t streams_done();
 
 /* the microphone's level now (dBFS, the last 50 ms) and the peak held 1 s */
 struct Level {

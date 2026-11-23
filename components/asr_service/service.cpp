@@ -20,7 +20,7 @@ Hooks g_hooks;
 std::atomic<State> g_state{WAITING_MODEL};
 static char s_failure[120];
 static std::atomic<bool> s_req_start{false}, s_req_stop{false}, s_req_clear{false}, s_req_save{false};
-static std::atomic<uint32_t> s_saves{0};
+static std::atomic<uint32_t> s_saves{0}, s_streams_done{0};
 static char s_save_result[96];
 static bool s_save_ok;
 
@@ -33,6 +33,7 @@ void request_stop() { s_req_stop = true; }
 void request_clear() { s_req_clear = true; }
 void request_save() { s_req_save = true; }
 uint32_t save_count() { return s_saves.load(); }
+uint32_t streams_done() { return s_streams_done.load(); }
 const char *save_result(bool *ok)
 {
     if (ok)
@@ -110,6 +111,7 @@ void run()
             if (!finish_stream())
                 log("the ring dropped audio the stream needed");
             g_state = IDLE;
+            s_streams_done++;
             const Stats s = stats();
             log("stopped: %d chunks, %.2f x real time, %u frames lost", s.chunks, s.x_real_time,
                 (unsigned)s.frames_lost);
@@ -159,6 +161,7 @@ bool feed_end()
     const bool ok = finish_stream();
     g_state = IDLE;
     set_feeding(false);
+    s_streams_done++;
     return ok;
 }
 

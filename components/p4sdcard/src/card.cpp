@@ -15,7 +15,9 @@
 #include "driver/sdmmc_host.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "driver/gpio.h"
 #include "esp_rom_crc.h"
+#include "esp_rom_sys.h"
 #include "esp_vfs_fat.h"
 #include "p4sdcard.hpp"
 #include "sd_pwr_ctrl_by_on_chip_ldo.h"
@@ -34,6 +36,40 @@ static uint8_t *chunk_buffer(size_t *n)
     return nullptr;
 }
 
+/* CMD12 (stop transmission), bit-banged at about 100 kHz: frees a card that a failed read left sending data. The
+ * driver sets the pins up again afterwards */
+static void send_stop(const Config &c)
+{
+    const gpio_num_t clk = static_cast<gpio_num_t>(c.clk_pin), cmd = static_cast<gpio_num_t>(c.cmd_pin);
+    const gpio_num_t in[] = {static_cast<gpio_num_t>(c.d0_pin), static_cast<gpio_num_t>(c.d1_pin),
+                             static_cast<gpio_num_t>(c.d2_pin), static_cast<gpio_num_t>(c.d3_pin)};
+    for (const gpio_num_t p : in) {
+        gpio_reset_pin(p); /* an input with its pull-up */
+        gpio_set_direction(p, GPIO_MODE_INPUT);
+    }
+    gpio_reset_pin(clk), gpio_reset_pin(cmd);
+    gpio_set_level(clk, 0), gpio_set_level(cmd, 1);
+    if (c.clk_drive >= 0)
+        gpio_set_drive_capability(clk, static_cast<gpio_drive_cap_t>(c.clk_drive));
+    gpio_set_direction(clk, GPIO_MODE_OUTPUT), gpio_set_direction(cmd, GPIO_MODE_OUTPUT);
+    const auto pulse = [clk] {
+        esp_rom_delay_us(5);
+        gpio_set_level(clk, 1);
+        esp_rom_delay_us(5);
+        gpio_set_level(clk, 0);
+    };
+    static const uint8_t stop[6] = {0x4c, 0, 0, 0, 0, 0x61};
+    for (int i = 0; i < 16; i++)
+        pulse();
+    for (int i = 0; i < 48; i++) {
+        gpio_set_level(cmd, stop[i / 8] >> (7 - i % 8) & 1);
+        pulse();
+    }
+    gpio_set_direction(cmd, GPIO_MODE_INPUT); /* the card's answer, unread */
+    for (int i = 0; i < 1000; i++)
+        pulse();
+}
+
 bool Card::open(const Config &c)
 {
     close();
@@ -47,11 +83,13 @@ bool Card::open(const Config &c)
         }
     }
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
-    host.slot = SDMMC_HOST_SLOT_0;
+    host.slot = c.slot;
     host.max_freq_khz = c.freq_khz;
     host.pwr_ctrl_handle = pwr;
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
     slot.width = c.width;
+    if (c.internal_pullups)
+        slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP; /* weak: beside the board's own, not instead of them */
 #ifdef CONFIG_SOC_SDMMC_USE_GPIO_MATRIX
     slot.clk = static_cast<gpio_num_t>(c.clk_pin);
     slot.cmd = static_cast<gpio_num_t>(c.cmd_pin);
@@ -60,6 +98,10 @@ bool Card::open(const Config &c)
     slot.d2 = static_cast<gpio_num_t>(c.d2_pin);
     slot.d3 = static_cast<gpio_num_t>(c.d3_pin);
 #endif
+    if (c.unstick)
+        send_stop(c);
+    if (c.clk_drive >= 0) /* the driver's GPIO matrix setup leaves it as it is */
+        gpio_set_drive_capability(static_cast<gpio_num_t>(c.clk_pin), static_cast<gpio_drive_cap_t>(c.clk_drive));
     esp_vfs_fat_sdmmc_mount_config_t mc = {};
     mc.format_if_mount_failed = false; /* never: a card's files are the user's */
     mc.max_files = c.max_files;

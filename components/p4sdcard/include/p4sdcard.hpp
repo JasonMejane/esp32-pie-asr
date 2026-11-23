@@ -24,10 +24,14 @@ namespace p4sdcard {
 
 struct Config {
     const char *mount_point = "/sd";
+    int slot = 0;            /* SDMMC host slot: 0 (EV board, IOMUX pins) or 1 (GPIO matrix, any pins) */
     int freq_khz = 40000;    /* 40 MHz high speed; 20000 the default speed (for a card that fails at 40) */
     int width = 4;           /* data lines: 4 or 1 */
     int ldo_channel = 4;     /* the on-chip LDO that powers the card on this board (-1: powered from elsewhere) */
     int clk_pin = 43, cmd_pin = 44, d0_pin = 39, d1_pin = 40, d2_pin = 41, d3_pin = 42; /* slot 0 on this board */
+    int clk_drive = -1;      /* CLK's drive strength, 0 (weakest) to 3; -1: the chip's default */
+    bool internal_pullups = false; /* the chip's pull-ups on CMD and the data lines too */
+    bool unstick = false;    /* send a stop (CMD12) on the pins first: a card left mid-transfer by a reset of the chip */
     int max_files = 4;       /* files open at once */
 };
 

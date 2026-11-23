@@ -13,9 +13,21 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace p4sdcard {
+struct Config;
+}
+
 namespace asr {
 
 enum State { WAITING_MODEL, LOADING_MODEL, PREPARING, IDLE, LISTENING, FINISHING, FAILED };
+
+/* a microphone other than the board's codec: 16 kHz mono. open() is called once at boot, on the
+ * main task; read() on the service's audio task: at most n samples, waiting at most timeout_ms; returns how many, and
+ * adds the samples dropped to *lost */
+struct Microphone {
+    bool (*open)() = nullptr;
+    int (*read)(int16_t *pcm, int n, uint32_t *lost, uint32_t timeout_ms) = nullptr; /* nullptr: no microphone */
+};
 
 struct Config {
     const char *model_file = nullptr;      /* the weights on the SD card's top folder */
@@ -24,6 +36,11 @@ struct Config {
     const char *phrases_file = nullptr;    /* the phrase file on the SD card, written with default_phrases if absent */
     const char *default_phrases = nullptr;
     int beam = 4;                          /* hypotheses */
+    /* how to reach the SD card: each in turn until the weights have been read with their CRC; none: p4sdcard's own
+     * defaults. They must outlive run() */
+    const p4sdcard::Config *sd = nullptr;
+    int sd_n = 0;
+    const Microphone *microphone = nullptr; /* nullptr: the board's codec (p4mic) */
     /* more phrase lists (a demo's own), each read and written like phrases_file; phrases::select() picks the list
      * in use, list 0 being phrases_file's */
     static constexpr int MORE_LISTS = 7;

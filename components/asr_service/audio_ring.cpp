@@ -53,16 +53,24 @@ static void audio_task(void *)
 {
     static int16_t buf[BLOCK];
     for (;;) {
+        const Microphone *const m = g_config.microphone;
         const float g = s_gain_req.exchange(NAN);
-        if (!std::isnan(g)) {
+        if (!std::isnan(g) && !m) {
             s_mic.setGain(g);
             log("gain %.1f dB", s_mic.gain());
         }
-        p4mic::BlockInfo bi;
-        const int n = s_mic.read(buf, BLOCK, &bi, 200);
+        uint32_t lost = 0;
+        int n;
+        if (m) {
+            n = m->read(buf, BLOCK, &lost, 200);
+        } else {
+            p4mic::BlockInfo bi;
+            n = s_mic.read(buf, BLOCK, &bi, 200);
+            lost = n > 0 ? bi.lost : 0;
+        }
+        s_lost += lost;
         if (n <= 0)
             continue;
-        s_lost += bi.lost;
         double sq = 0;
         int pk = 0, clip = 0;
         for (int i = 0; i < n; i++) {
@@ -98,13 +106,24 @@ bool audio_alloc()
     return s_ring != nullptr;
 }
 
-bool audio_open()
+static bool codec_open()
 {
     s_mic_cfg.sample_rate = RATE;
     s_mic_cfg.buffer_ms = 1000; /* the ring here holds the stream's audio; p4mic's only bridges the audio task */
     s_mic_cfg.task_core = 0;
-    if (!s_mic.open(s_mic_cfg))
+    return s_mic.open(s_mic_cfg);
+}
+
+bool audio_open()
+{
+    if (const Microphone *m = g_config.microphone) {
+        if (!m->read)
+            return true; /* none: feed() only */
+        if (m->open && !m->open())
+            return false;
+    } else if (!codec_open()) {
         return false;
+    }
     /* core 0 above the main task: the microphone never waits for a chunk */
     xTaskCreatePinnedToCore(audio_task, "audio", 4096, nullptr, 7, nullptr, 0);
     return true;

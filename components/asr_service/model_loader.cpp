@@ -207,50 +207,68 @@ static void find_candidates(p4sdcard::Card &sd, Candidates &c)
  * read, has no file of the weights' size, or none with their CRC */
 static bool read_card()
 {
+    static const p4sdcard::Config board;
+    const p4sdcard::Config *const cfgs = g_config.sd_n ? g_config.sd : &board;
+    const int tries = g_config.sd_n ? g_config.sd_n : 1;
     p4sdcard::Card sd;
-    if (!sd.open()) {
+    bool opened = false, found = false;
+    for (int k = 0; k < tries; k++) { /* the next one if the card does not mount, or the weights do not read well */
+        const p4sdcard::Config &sc = cfgs[k];
+        if (!sd.open(sc)) {
+            log("SD open failed at %d-bit %d kHz: %s", sc.width, sc.freq_khz, esp_err_to_name(sd.lastError()));
+            continue;
+        }
+        const p4sdcard::Info in = sd.info();
+        log("SD mounted: slot %d, %d-bit, asked %d kHz, running %d kHz; card \"%s\", %llu bytes", sc.slot, sc.width,
+            sc.freq_khz, in.freq_khz, in.name, (unsigned long long)in.bytes);
+        if (!opened)
+            read_phrases(sd);
+        opened = true;
+        Candidates c;
+        find_candidates(sd, c);
+        if (!c.n) {
+            log("the microSD card has no file of %u bytes (%s)", (unsigned)g_config.model_bytes, g_config.model_file);
+            sd.close();
+            continue;
+        }
+        found = true;
+        if (!s_blob && !blob_alloc(g_config.model_bytes))
+            return false;
+        for (int i = 0; i < c.n; i++) {
+            g_state = LOADING_MODEL;
+            s_progress = 0;
+            s_source = "the microSD card";
+            const int64_t t0 = esp_timer_get_time();
+            uint32_t crc = 0;
+            const long r = sd.read(c.name[i], s_blob, g_config.model_bytes, &crc,
+                                   [](size_t done, size_t total, void *) {
+                                       s_progress = static_cast<float>(done) / total;
+                                   });
+            if (r != static_cast<long>(g_config.model_bytes) || crc != g_config.model_crc) {
+                log("%s on the microSD card, %d-bit %d kHz: %ld bytes read, CRC %08x (not %08x)", c.name[i], sc.width,
+                    in.freq_khz, r, (unsigned)crc, (unsigned)g_config.model_crc);
+                continue;
+            }
+            sd.close();
+            const int ms = static_cast<int>((esp_timer_get_time() - t0) / 1000);
+            s_progress = 1;
+            g_state = PREPARING;
+            log("model read from the microSD card (%s): %u bytes in %d ms (%.1f MB/s)", c.name[i],
+                (unsigned)g_config.model_bytes, ms, g_config.model_bytes / 1e3 / (ms > 0 ? ms : 1));
+            return true;
+        }
+        sd.close();
+    }
+    if (!opened) {
         phrases_set_text(g_config.default_phrases ? g_config.default_phrases : "", "built in");
         set_waiting(NO_CARD);
         log("no microSD card, or one that cannot be read (not FAT32)");
         return false;
     }
-    read_phrases(sd);
-    Candidates c;
-    find_candidates(sd, c);
-    if (!c.n) {
-        set_waiting(NO_FILE);
-        log("the microSD card has no file of %u bytes (%s)", (unsigned)g_config.model_bytes, g_config.model_file);
-        return false;
-    }
-    if (!blob_alloc(g_config.model_bytes))
-        return false;
-    for (int i = 0; i < c.n; i++) {
-        g_state = LOADING_MODEL;
-        s_progress = 0;
-        s_source = "the microSD card";
-        const int64_t t0 = esp_timer_get_time();
-        uint32_t crc = 0;
-        const long r = sd.read(c.name[i], s_blob, g_config.model_bytes, &crc, [](size_t done, size_t total, void *) {
-            s_progress = static_cast<float>(done) / total;
-        });
-        if (r != static_cast<long>(g_config.model_bytes) || crc != g_config.model_crc) {
-            log("%s on the microSD card: %ld bytes read, CRC %08x (not %08x)", c.name[i], r, (unsigned)crc,
-                (unsigned)g_config.model_crc);
-            continue;
-        }
-        sd.close();
-        const int ms = static_cast<int>((esp_timer_get_time() - t0) / 1000);
-        s_progress = 1;
-        g_state = PREPARING;
-        log("model read from the microSD card (%s): %u bytes in %d ms (%.1f MB/s)", c.name[i],
-            (unsigned)g_config.model_bytes, ms, g_config.model_bytes / 1e3 / (ms > 0 ? ms : 1));
-        return true;
-    }
-    sd.close();
     heap_caps_free(s_blob);
     s_blob = nullptr;
     s_source = "";
-    set_waiting(DAMAGED);
+    set_waiting(found ? DAMAGED : NO_FILE);
     g_state = WAITING_MODEL;
     return false;
 }

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Boumedine Billal
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026 by Jason Mejane: slot choice, CLK drive, internal pull-ups, a stop (CMD12) before mounting
 
 /*
  * p4sdcard.hpp: ESP-IDF's SDMMC host and FatFs (esp_vfs_fat_sdmmc_mount), the card powered by the on-chip LDO as on

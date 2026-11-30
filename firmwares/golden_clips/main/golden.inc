@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Boumedine Billal
+// SPDX-FileCopyrightText: 2026 Jason Mejane
+// SPDX-License-Identifier: Apache-2.0
 /* generated from pieasr/tests/data/golden.json at 68fcf81: id, encoder CRC, beam-4 text */
 {"1272-128104-0000", 0xd67c9326, "Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel."},
 {"1272-128104-0001", 0xc15fc1e5, "nor is Mr. Quilter's manner less interesting than his matter."},

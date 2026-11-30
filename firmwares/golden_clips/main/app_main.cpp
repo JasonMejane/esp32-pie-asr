@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Boumedine Billal
+// SPDX-FileCopyrightText: 2026 Jason Mejane
 // SPDX-License-Identifier: Apache-2.0
 /*
  * The 8 golden clips of pieasr/tests/data through the live path on an M5Stamp P4 (chip v1.x, no microphone, microSD on

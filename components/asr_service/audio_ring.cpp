@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Boumedine Billal
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026 by Jason Mejane: an optional microphone other than the board's codec
 
 /*
  * The microphone (p4mic, 16 kHz) and the ring the stream reads: an audio task moves each 50 ms block into the ring

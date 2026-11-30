@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Boumedine Billal
+# SPDX-FileCopyrightText: 2026 Jason Mejane
+# SPDX-License-Identifier: Apache-2.0
 # The 8 golden clips through the live path on an M5Stamp P4.
 cmake_minimum_required(VERSION 3.22)
 set(REPO ${CMAKE_CURRENT_LIST_DIR}/../..)

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Boumedine Billal
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026 by Jason Mejane: SD card settings tried in turn
 
 /*
  * The model: the weights read from the SD card at boot (the configured file, or any file of their size, checked by

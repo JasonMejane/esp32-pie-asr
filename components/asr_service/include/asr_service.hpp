@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Boumedine Billal
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026 by Jason Mejane: Microphone, SD card settings and microphone in Config, streams_done()
 
 /*
  * The recogniser around the engine: the microphone into a ring, the stream of 1.28 s chunks through the encoder and the

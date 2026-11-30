@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Boumedine Billal
+# SPDX-FileCopyrightText: 2026 Jason Mejane
+# SPDX-License-Identifier: Apache-2.0
 set(REPO ${CMAKE_CURRENT_LIST_DIR}/../../..)
 idf_component_register(SRCS "app_main.cpp"
                        INCLUDE_DIRS "."

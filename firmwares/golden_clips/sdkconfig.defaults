@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Boumedine Billal
+# SPDX-FileCopyrightText: 2026 Jason Mejane
+# SPDX-License-Identifier: Apache-2.0
 # As live_transcriber (v3 chip), minus the screen and debug link; console on the USB-Serial-JTAG port, a bigger app
 # partition for the embedded clips. On a v1 chip add sdkconfig.v1 after this file.
 CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n

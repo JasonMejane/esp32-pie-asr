@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Jason Mejane
+# SPDX-License-Identifier: Apache-2.0
 CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
 # CONFIG_SPIRAM_SPEED_250M is not set
 CONFIG_SPIRAM_SPEED_200M=y

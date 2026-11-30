@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Boumedine Billal
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026 by Jason Mejane: slot, CLK drive, internal pull-ups and stop-before-mount settings
 
 /*
  * p4sdcard: the microSD card of the ESP32-P4X-Function-EV-Board, light and fully controlled.
